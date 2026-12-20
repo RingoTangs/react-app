@@ -49,13 +49,14 @@ pnpm dev
 4. 删除路由后，先运行 `pnpm dev` 等待路由树重新生成并停止开发服务器，或直接运行 `pnpm exec vite build`。确认生成文件已更新后再执行 `pnpm check` 和 `pnpm build`，避免类型检查引用已删除的路由。提交时包含生成文件。
 5. 配置部署前缀和路由模式。使用 Browser History 时配置服务器 SPA fallback，静态托管可选择 Hash History。不使用 GitHub Pages 时删除 `.github/workflows/deploy-pages.yml`，保留独立 CI。
 
-| 示例         | 清理方式                                                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Counter      | 删除首页导入和组件，再删除 `src/features/example-counter`                                                                  |
-| Posts        | 删除首页导入和组件，再删除 `src/features/example-posts`                                                                    |
-| Loading Demo | 删除首页入口及 `src/routes/loading.tsx`                                                                                    |
-| Error Demo   | 删除首页入口及 `src/routes/error.tsx`                                                                                      |
-| 演示测试     | 删除 `router.spec.tsx` 中「首页演示路由」分组内对应的测试。两个示例都移除时删除整个分组、未使用的导入和 `reportError` Mock |
+| 示例         | 清理方式                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| Counter      | 删除首页导入和组件，再删除 `src/features/example-counter`                                  |
+| Posts        | 删除首页导入和组件，再删除 `src/features/example-posts`                                    |
+| Loading Demo | 删除首页入口、`src/routes/loading.tsx` 和 `router.spec.tsx` 中的 `演示：Loading Demo` 分组 |
+| Error Demo   | 删除首页入口、`src/routes/error.tsx` 和 `router.spec.tsx` 中的 `演示：Error Demo` 分组     |
+
+各示例可独立移除。同步清理未使用的导入和 Mock，例如删除 Loading Demo 后移除 `act`，删除 Error Demo 后移除 `reportError` 的导入和 Mock。两个演示路由都删除后，检查首页的 `Link` 和测试中的 `describe` 是否仍有使用。
 
 保留 RootShell、History、404、加载反馈、错误恢复、Query 缓存和通用组件测试。它们不依赖演示路径，无需修改测试路由或全局类型。
 

@@ -26,6 +26,8 @@ function setup(path = '/') {
   clients.push(queryClient)
   const instance = createRouter({
     ...router.options,
+    // 普通导航测试固定使用根路径，部署前缀由独立 History 测试覆盖。
+    basepath: '/',
     // 让意图预加载立即触发，避免延迟计时器使断言提前通过。
     defaultPreloadDelay: 0,
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -51,7 +53,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('首页演示路由', () => {
+describe('演示：Loading Demo', () => {
   it('加载演示不按意图预加载，首次和再次进入均显示加载反馈', async () => {
     const instance = setup()
     await screen.findByText('Router Loading')
@@ -75,11 +77,13 @@ describe('首页演示路由', () => {
     }
     expect(screen.getByText('Router Loading')).toBeVisible()
   })
+})
 
-  it('站内渲染错误触发上报并允许返回', async () => {
+describe('演示：Error Demo', () => {
+  it('站内渲染错误触发上报并允许返回首页', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    setup()
+    const instance = setup()
     fireEvent.click(await screen.findByText('Error Boundary'))
     expect(await screen.findByText('500')).toBeVisible()
     expect(reportError).toHaveBeenCalledWith(
@@ -88,7 +92,10 @@ describe('首页演示路由', () => {
       }),
     )
     fireEvent.click(screen.getByText('Go Back'))
-    expect(await screen.findByText('Router Loading')).toBeVisible()
+    await waitFor(() => {
+      expect(instance.state.location.pathname).toBe('/')
+      expect(screen.queryByText('500')).not.toBeInTheDocument()
+    })
   })
 })
 

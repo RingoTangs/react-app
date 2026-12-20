@@ -11,7 +11,7 @@ const LoadingDemoPage: React.FC = () => {
   }
 
   return (
-    <div className="bg-background flex min-h-screen flex-col items-center justify-center p-8 text-center font-sans">
+    <main className="bg-background flex min-h-screen flex-col items-center justify-center p-8 text-center font-sans">
       <h1 className="text-foreground mb-4 text-4xl leading-tight font-bold">
         Router Loading Demo
       </h1>
@@ -31,7 +31,7 @@ const LoadingDemoPage: React.FC = () => {
           Back to Home
         </Button>
       </div>
-    </div>
+    </main>
   )
 }
 

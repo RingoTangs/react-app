@@ -41,6 +41,24 @@ pnpm dev
 
 开发服务器运行在 `http://localhost:3000`。
 
+## 基于模板创建新项目
+
+1. 更新 `package.json` 中的名称、描述、作者、仓库、主页和问题追踪地址。替换首页仓库链接、根路由标题和描述、`public/favicon*`，检查许可证并保留适用的版权声明。
+2. 修改 `vite.config.ts` 的默认站点名称。可选配置见 [.env.example](.env.example)，本地覆盖时复制为 `.env.local`。默认配置可以直接启动。
+3. 按下表移除可选示例。保留根路由、404、RouterPending、RouterError、QueryClient 和隔离的路由及缓存测试。
+4. 运行 `pnpm dev` 等待路由树重新生成，停止开发服务器后执行 `pnpm check` 和 `pnpm build`，一并提交生成文件。
+5. 配置部署前缀和路由模式。使用 Browser History 时配置服务器 SPA fallback，静态托管可选择 Hash History。不使用 GitHub Pages 时删除 `.github/workflows/deploy-pages.yml`，保留独立 CI。
+
+| 示例           | 清理方式                                                                                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Counter        | 删除首页导入和组件，再删除 `src/features/example-counter`                                                                                                                   |
+| Posts          | 删除首页导入和组件，再删除 `src/features/example-posts`                                                                                                                     |
+| Loading、Error | 删除对应首页链接和 `src/routes/loading.tsx`、`src/routes/error.tsx`，同步清理 `router.spec.tsx` 中「首页演示路由」分组。将 History 路径测试的 `/loading` 换为保留的站内路径 |
+
+### 替换团队配置
+
+`@ringotangs/tsconfig` 提供应用和工具的 TypeScript 基础选项。替换时同时调整两个子项目的 `extends`，保留路径别名和测试文件检查范围。`@ringotangs/react-theme` 管理主题和首屏初始化，替换时同步调整 App 的 Provider、Vite 插件和根元素深色类名。
+
 ## 脚本
 
 ```bash
@@ -58,6 +76,10 @@ pnpm check:fix    # 应用本地 lint 和格式化修复
 ```
 
 需要 watch 模式时，运行 `pnpm exec vitest`。
+
+## 持续集成
+
+[PR 检查](.github/workflows/ci.yml) 使用冻结的锁文件和严格 peer 依赖检查，执行 `pnpm check`、生产构建并验证生成路由树没有未提交差异。ESLint 检查主要模块间的静态导入边界，动态导入和业务职责仍需代码审查。
 
 ## GitHub Pages 部署
 
@@ -291,7 +313,7 @@ export const Route = createFileRoute('/users')({
 
 按页面对数据的依赖程度选择加载方式。以下示例共用 feature 的 `postsQueryOptions()`，请求函数和查询键都留在 feature 内。
 
-**组件独立查询**。首页的 `PostsPreview` 通过 `usePostsQuery()` 调用 `useQuery(postsQueryOptions())`，自行展示加载状态和重试入口。查询失败不影响首页其他模块。本地示例数据使用 `networkMode: 'always'`，离线时也能读取。接入真实 HTTP 请求时移除该选项，恢复默认网络策略。
+**组件独立查询**。首页的 `PostsPreview` 通过 `usePostsQuery()` 调用 `useQuery(postsQueryOptions())`，自行展示加载状态和重试入口。查询失败不影响首页其他模块。本地示例数据使用 `networkMode: 'always'` 和 `refetchOnReconnect: false`，离线时也能读取，重连时无需刷新。接入真实 HTTP 请求时移除这两个选项，恢复默认网络策略。
 
 **进入页面前确保有数据**。如果可以接受已有缓存，在 loader 中使用以下写法。没有缓存时等待查询完成，有缓存时即使过期也直接复用。组件仍使用原始查询选项，挂载后可按自身的新鲜度策略在后台刷新。
 
@@ -329,7 +351,7 @@ Posts 示例通过 `refetch()` 在组件内重试，后台刷新失败时保留�
 
 路由和 loader 失败应通过 `router.invalidate()` 重试，从而重新运行当前 loaders 并重置 route error boundary。如果 query 使用 suspense 或 `throwOnError`，应先通过 `useQueryErrorResetBoundary()` 协调 query 重试，再 invalidate router。
 
-`react-error-boundary` 只用于 feature 内部局部失败兜底，例如某个 widget 失败但页面其他区域仍可用。不要在 root route 中用通用 `react-error-boundary` 包裹 `<Outlet />`，因为它不拥有 TanStack Router 的 route match 生命周期。事件回调、定时器和未处理 Promise 中的错误不能依赖 ErrorBoundary，必须在调用点使用 `try/catch` 或 `.catch()` 处理。
+需要 feature 内部局部失败兜底时可按需安装 `react-error-boundary`，例如某个 widget 失败但页面其他区域仍可用。不要在 root route 中用通用 `react-error-boundary` 包裹 `<Outlet />`，因为它不拥有 TanStack Router 的 route match 生命周期。事件回调、定时器和未处理 Promise 中的错误不能依赖 ErrorBoundary，必须在调用点使用 `try/catch` 或 `.catch()` 处理。
 
 ## 模板默认规则
 
@@ -339,8 +361,6 @@ Router 使用 `RouterPending` 作为默认 pending 组件：等待 150ms 后显�
 - 模板全局使用显式导入；例如 `cva()` 这类 helper 应在使用处显式导入。
 - SVG 和 XML 文件通过 `@prettier/plugin-xml` 使用 Prettier XML parser 格式化。
 - React Query 使用保守默认值：`staleTime: 30s`、`gcTime: 5m`、query `retry: 1`、mutation `retry: 0`、`refetchOnWindowFocus: false`、`refetchOnReconnect: true`。
-- 模板不预设共享 HTTP client；在真实共享传输层出现前，feature 自己的 `api` 文件可以先使用原生 `fetch`。
-- 路由错误使用 TanStack Router `errorComponent`，重试时 invalidate router，并通过单一 adapter 上报。
 
 ## 开发规则
 
@@ -351,18 +371,6 @@ Router 使用 `RouterPending` 作为默认 pending 组件：等待 150ms 后显�
 Provider 和首屏脚本均使用包默认配置：默认模式为 `system`，localStorage 存储键为 `theme`，深色类名为 `dark`。组件需要消费主题时，直接从 `@ringotangs/react-theme` 导入 `useTheme` 和相关类型，无需本地包装模块。已有 `theme` 键中的偏好继续生效，其他存储键中的偏好不会自动迁移。
 
 组件使用 `bg-background`、`bg-card`、`text-foreground`、`text-muted-foreground` 和 `bg-primary` 等语义类。修改主题时优先调整 CSS variables；Router pending 加载图标复用主色。
-
-- React、router 和应用工具都使用显式导入。
-- 不要把业务逻辑放进 `App.tsx` 或 `app`；随着项目增长，产品行为应放到 feature 模块中。
-- 可复用 UI 放在 `components`，纯工具函数放在 `lib`。
-- 错误上报可直接使用 `import.meta.env.DEV`，无需单独的环境封装；devtools 使用依赖自身的环境判断，环境派生的业务配置通过参数或组件接口传入 features 和通用工具。
-- Feature 会消费的 provider 能力应从 `src/<capability>` 或公共 feature API 暴露，再由 `App.tsx` 装配。
-- Feature 专属请求放在所属 feature 下；只有真实集成需求能支撑时，才引入共享传输层。
-- 路由级错误兜底使用 TanStack Router `errorComponent`。`react-error-boundary` 只用于明确的 feature 局部组件兜底。
-- Barrel export 只用于稳定公共边界；不创建 `src/app/index.ts`，内聚的 app 子模块可以显式导出受控公共接口。
-- `components` 和 `lib` 只收纳通用代码；feature 私有组件、工具、状态和资源留在所属 feature 内，不因目录扁平化而上移。不要另建含义重复的顶层 `utils/`。
-- 不要手动编辑生成文件 `src/app/router/routeTree.gen.ts`。
-- 提交 PR 前运行 `pnpm check`。
 
 ## 许可证
 

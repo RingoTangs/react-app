@@ -7,20 +7,23 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportError } from '../reportError'
 import { createHistoryOptions, router } from './router'
 
 vi.mock('../reportError', () => ({ reportError: vi.fn() }))
 
+const clients: QueryClient[] = []
 function setup(path = '/') {
   const queryClient = new QueryClient()
+  clients.push(queryClient)
   const instance = createRouter({
     ...router.options,
     // 让意图预加载立即触发，避免延迟计时器使断言提前通过。
@@ -42,48 +45,59 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clients.splice(0).forEach((client) => client.clear())
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.clearAllMocks()
 })
 
-it('加载演示不按意图预加载，首次和再次进入均显示加载反馈', async () => {
-  const instance = setup()
-  const preload = vi.spyOn(instance, 'preloadRoute')
-  for (let i = 0; i < 2; i++) {
-    const link = await screen.findByText('Router Loading')
-    fireEvent.mouseEnter(link)
-    expect(preload).not.toHaveBeenCalled()
-    fireEvent.click(link)
-    expect(await screen.findByText('Loading...')).toBeVisible()
-    fireEvent.click(
-      await screen.findByText('Back to Home', {}, { timeout: 2500 }),
+describe('首页演示路由', () => {
+  it('加载演示不按意图预加载，首次和再次进入均显示加载反馈', async () => {
+    const instance = setup()
+    await screen.findByText('Router Loading')
+    vi.useFakeTimers()
+    const advance = async (ms: number) => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms)
+      })
+    }
+    const preload = vi.spyOn(instance, 'preloadRoute')
+    for (let i = 0; i < 2; i++) {
+      const link = screen.getByText('Router Loading')
+      fireEvent.mouseEnter(link)
+      expect(preload).not.toHaveBeenCalled()
+      fireEvent.click(link)
+      await advance(200)
+      expect(screen.getByText('Loading...')).toBeVisible()
+      await advance(1500)
+      fireEvent.click(screen.getByText('Back to Home'))
+      await advance(0)
+    }
+    expect(screen.getByText('Router Loading')).toBeVisible()
+  })
+
+  it('站内渲染错误触发上报并允许返回', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    setup()
+    fireEvent.click(await screen.findByText('Error Boundary'))
+    expect(await screen.findByText('500')).toBeVisible()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('Intentional error'),
+      }),
     )
-  }
-  await screen.findByText('Router Loading')
-}, 8000)
-
-it('站内渲染错误触发上报并允许返回', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-  vi.spyOn(console, 'warn').mockImplementation(() => {})
-  setup()
-  fireEvent.click(await screen.findByText('Error Boundary'))
-  expect(await screen.findByText('500')).toBeVisible()
-  expect(reportError).toHaveBeenCalledWith(
-    expect.objectContaining({
-      message: expect.stringContaining('Intentional error'),
-    }),
-  )
-  fireEvent.click(screen.getByText('Go Back'))
-  expect(await screen.findByText('Router Loading')).toBeVisible()
+    fireEvent.click(screen.getByText('Go Back'))
+    expect(await screen.findByText('Router Loading')).toBeVisible()
+  })
 })
-
 it('直接访问未知地址时显示 404 标题并隐藏返回按钮', async () => {
-  setup('/missing')
+  const instance = setup('/missing')
   expect(await screen.findByText('404')).toBeVisible()
   expect(document.title).toContain('404 - Page Not Found')
   expect(screen.queryByText('Go Back')).toBeNull()
   fireEvent.click(screen.getByText('Back to Home'))
-  await screen.findByText('Router Loading')
+  await waitFor(() => expect(instance.state.location.pathname).toBe('/'))
 })
 
 it('直接访问时 loader 失败可以原地重试', async () => {

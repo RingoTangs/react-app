@@ -38,7 +38,7 @@ export const PostsPreview: React.FC = () => {
           Data Fetching
         </p>
         <h2 className="text-card-foreground mt-3 text-2xl font-semibold">
-          Loading posts...
+          <span role="status">Loading posts...</span>
         </h2>
         <p className="text-muted-foreground mt-3 text-sm">
           React Query owns the async state while the UI stays declarative.
@@ -54,7 +54,7 @@ export const PostsPreview: React.FC = () => {
           Data Fetching
         </p>
         <h2 className="text-foreground mt-3 text-2xl font-semibold">
-          Failed to load posts
+          <span role="alert">Failed to load posts</span>
         </h2>
         <p className="text-destructive mt-3 text-sm">
           {getErrorMessage(postsQuery.error ?? postsQuery.failureReason)}

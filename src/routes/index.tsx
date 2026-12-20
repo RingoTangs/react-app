@@ -25,7 +25,7 @@ const highlights = [
 
 const HomePage: React.FC = () => {
   return (
-    <div className="bg-background min-h-screen">
+    <main className="bg-background min-h-screen">
       <div className="mx-auto max-w-6xl px-6 py-20">
         <div className="mb-20 text-center">
           <p className="text-primary mb-4 text-sm font-medium tracking-[0.2em] uppercase">
@@ -70,9 +70,9 @@ const HomePage: React.FC = () => {
               key={highlight.title}
               className="border-border bg-card text-card-foreground hover:border-primary/40 hover:bg-accent rounded-2xl border p-6 transition-all duration-300"
             >
-              <h3 className="text-card-foreground mb-3 text-lg font-semibold">
+              <h2 className="text-card-foreground mb-3 text-lg font-semibold">
                 {highlight.title}
-              </h3>
+              </h2>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 {highlight.description}
               </p>
@@ -92,7 +92,7 @@ const HomePage: React.FC = () => {
           <p>Extend through features, keep app wiring centralized.</p>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

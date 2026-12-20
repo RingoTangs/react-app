@@ -25,7 +25,9 @@ const posts: Post[] = [
 
 const renderPreview = () => {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    defaultOptions: {
+      queries: { retry: false, staleTime: 30_000, refetchOnReconnect: true },
+    },
   })
   queryClients.push(queryClient)
   render(
@@ -54,6 +56,25 @@ describe('posts preview', () => {
       expect(await screen.findByText(posts[0].title)).toBeVisible()
       expect(mockedGetPosts).toHaveBeenCalledTimes(1)
       expect(screen.queryByText('Loading posts...')).toBeNull()
+    } finally {
+      onlineManager.setOnline(online)
+    }
+  })
+
+  it('恢复联网时不重新读取过期的本地数据', async () => {
+    const online = onlineManager.isOnline()
+    try {
+      onlineManager.setOnline(false)
+      mockedGetPosts.mockResolvedValue(posts)
+      const client = renderPreview()
+      await screen.findByText('Post #1')
+      await act(async () => {
+        client.setQueryData(postQueryKeys.preview(), posts, {
+          updatedAt: Date.now() - 60_000,
+        })
+        onlineManager.setOnline(true)
+      })
+      expect(mockedGetPosts).toHaveBeenCalledTimes(1)
     } finally {
       onlineManager.setOnline(online)
     }

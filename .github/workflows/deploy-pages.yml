@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -33,7 +31,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --strict-peer-dependencies
 
       - name: Run checks
         run: pnpm check
@@ -48,12 +46,18 @@ jobs:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
           VITE_ROUTER_HISTORY: hash
 
+      - name: Verify generated route tree
+        run: git diff --exit-code -- src/app/router/routeTree.gen.ts
+
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     environment:

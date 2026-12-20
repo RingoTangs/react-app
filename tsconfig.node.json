@@ -12,6 +12,7 @@
   "include": [
     "vite.config.ts",
     "vite-env-plugin.ts",
+    "vite-env-plugin.spec.ts",
     "types/**/*.d.ts",
     "test/**/*.ts",
     "test/**/*.tsx",

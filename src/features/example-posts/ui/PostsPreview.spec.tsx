@@ -1,5 +1,9 @@
 import type { Post } from '../model/types'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,6 +45,20 @@ afterEach(() => {
 })
 
 describe('posts preview', () => {
+  it('离线时仍能加载本地示例数据', async () => {
+    const online = onlineManager.isOnline()
+    try {
+      onlineManager.setOnline(false)
+      mockedGetPosts.mockResolvedValue(posts)
+      renderPreview()
+      expect(await screen.findByText(posts[0].title)).toBeVisible()
+      expect(mockedGetPosts).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText('Loading posts...')).toBeNull()
+    } finally {
+      onlineManager.setOnline(online)
+    }
+  })
+
   it('renders loading state', () => {
     mockedGetPosts.mockReturnValue(new Promise(() => {}))
     renderPreview()

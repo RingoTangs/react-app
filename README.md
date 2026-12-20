@@ -285,7 +285,35 @@ export const Route = createFileRoute('/users')({
 
 `routes/__root.tsx` 保留根路由 context 类型、默认 head 和 shell；shell 负责渲染 `HeadContent`，并在路由标题提交后移除静态启动标题。全局 pending、错误页、404 和错误上报默认策略集中在 `app/router/router.tsx`。
 
-如果 route loader 要预取 React Query 数据，Router context 必须暴露共享的 `queryClient`。`app/router/router.tsx` 注入 `app/queryClient.ts` 的共享实例，`App.tsx` 的 Provider 也使用该实例；route 文件仍然只使用 feature 的 `queryOptions`，不拥有 API 细节。
+### Router 与 React Query 协作
+
+`app/queryClient.ts` 导出一个 QueryClient 单例。`App.tsx` 将它传给 `QueryClientProvider`，Router 通过 `context.queryClient` 把同一实例交给 loader。Router 默认按导航意图预加载，`defaultPreloadStaleTime: 0` 允许再次执行 loader。是否需要发起请求由 Query 根据缓存和查询策略决定。
+
+按页面对数据的依赖程度选择加载方式。以下示例共用 feature 的 `postsQueryOptions()`，请求函数和查询键都留在 feature 内。
+
+**组件独立查询**。首页的 `PostsPreview` 通过 `usePostsQuery()` 调用 `useQuery(postsQueryOptions())`，自行展示加载状态和重试入口。查询失败不影响首页其他模块。本地示例数据使用 `networkMode: 'always'`，离线时也能读取。接入真实 HTTP 请求时移除该选项，恢复默认网络策略。
+
+**进入页面前确保有数据**。如果可以接受已有缓存，在 loader 中使用以下写法。没有缓存时等待查询完成，有缓存时即使过期也直接复用。组件仍使用原始查询选项，挂载后可按自身的新鲜度策略在后台刷新。
+
+```tsx
+const loader = async ({ context }) => {
+  await context.queryClient.query({
+    ...postsQueryOptions(),
+    staleTime: 'static',
+  })
+}
+```
+
+**进入页面前等待过期数据更新**。直接调用 `queryClient.query(postsQueryOptions())` 会遵循查询的新鲜度设置。若再次进入已加载的路由也必须等待刷新，给该路由的 loader 设置 `blocking`。
+
+```tsx
+const loader = {
+  staleReloadMode: 'blocking',
+  handler: async ({ context }) => {
+    await context.queryClient.query(postsQueryOptions())
+  },
+}
+```
 
 ### 错误兜底
 
@@ -295,7 +323,9 @@ export const Route = createFileRoute('/users')({
 
 `reportError(error)` 是监控接入点，尚未配置实际监控服务：当前仅在开发环境输出日志，生产环境不执行上报。生产监控应在 `src/app/reportError.ts` 中接入。
 
-Router 默认按导航意图预加载，并设置 `defaultPreloadStaleTime: 0`，将预加载的数据新鲜度判断交给 React Query。Posts 示例支持首次失败后重试；后台刷新失败时保留缓存结果（包括空列表），并提供错误提示和重试入口。
+Posts 示例通过 `refetch()` 在组件内重试，后台刷新失败时保留缓存结果（包括空列表）。页面必需的查询在 loader 中用 `await` 等待，让失败传递到路由错误边界。
+
+`queryClient.invalidateQueries()` 用于标记匹配的查询缓存失效。`router.invalidate()` 会重新运行路由加载流程，但不会自动清除 Query 缓存。
 
 路由和 loader 失败应通过 `router.invalidate()` 重试，从而重新运行当前 loaders 并重置 route error boundary。如果 query 使用 suspense 或 `throwOnError`，应先通过 `useQueryErrorResetBoundary()` 协调 query 重试，再 invalidate router。
 

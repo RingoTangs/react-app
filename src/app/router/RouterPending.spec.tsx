@@ -11,13 +11,15 @@ import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouterPending } from './RouterPending'
 
+const slowPath = '/pending-test'
+
 const advance = async (ms: number) => {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms)
   })
 }
 
-const setup = (initialPath = '/loading') => {
+const setup = (initialPath = slowPath) => {
   let resolve!: () => void
   let reject!: (error: Error) => void
   const task = new Promise<void>((done, fail) => {
@@ -35,7 +37,7 @@ const setup = (initialPath = '/loading') => {
   })
   const slow = createRoute({
     getParentRoute: () => root,
-    path: '/loading',
+    path: slowPath,
     loader: { handler: () => task, staleReloadMode: 'blocking' },
     component: () => <h1>Loaded</h1>,
   })
@@ -97,7 +99,7 @@ describe('路由原生加载反馈', () => {
     await advance(0)
     expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument()
     await act(async () => {
-      void router.navigate({ to: '/loading' })
+      router.history.push(slowPath)
     })
     await advance(150)
     expect(screen.getByRole('status')).toBeInTheDocument()
@@ -124,7 +126,7 @@ describe('路由原生加载反馈', () => {
     await advance(0)
     let preload!: ReturnType<typeof router.preloadRoute>
     await act(async () => {
-      preload = router.preloadRoute({ to: '/loading' })
+      preload = router.preloadRoute({ to: slowPath })
     })
     await advance(500)
     expect(screen.queryByRole('status')).toBeNull()
@@ -139,12 +141,12 @@ describe('路由原生加载反馈', () => {
     const { router, resolve } = setup('/')
     await advance(0)
     await act(async () => {
-      void router.navigate({ to: '/loading' })
+      router.history.push(slowPath)
     })
     await advance(150)
     expect(screen.getByRole('status')).toBeInTheDocument()
     await act(async () => {
-      void router.navigate({ to: '/' })
+      router.history.push('/')
     })
     await advance(300)
     expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument()

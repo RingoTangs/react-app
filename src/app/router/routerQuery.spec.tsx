@@ -12,9 +12,18 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { router } from './router'
+
+const queryPath = '/query-test'
 
 const clients: QueryClient[] = []
 
@@ -41,7 +50,7 @@ function setup(mode: 'static' | 'fresh' = 'static') {
   const observed = vi.fn()
   const detail = createRoute({
     getParentRoute: () => root,
-    path: '/loading',
+    path: queryPath,
     loader: async ({ context }) => {
       await context.queryClient.query(
         mode === 'static' ? { ...options, staleTime: 'static' } : options,
@@ -67,9 +76,13 @@ function setup(mode: 'static' | 'fresh' = 'static') {
       <RouterProvider router={instance} />
     </QueryClientProvider>,
   )
-  const navigate = async (to: '/' | '/loading' = '/loading') => {
+  const navigate = async (to: '/' | typeof queryPath = queryPath) => {
     await act(async () => {
-      await instance.navigate({ to })
+      instance.history.push(to)
+    })
+    await waitFor(() => {
+      expect(instance.state.location.pathname).toBe(to)
+      expect(instance.state.isLoading).toBe(false)
     })
   }
   function seedStale() {
@@ -100,7 +113,7 @@ it('预加载后正式导航复用缓存', async () => {
   const { instance, navigate, queryFn } = setup()
   await screen.findByText('Home')
   await act(async () => {
-    await instance.preloadRoute({ to: '/loading' })
+    await instance.preloadRoute({ to: queryPath })
   })
   expect(queryFn).toHaveBeenCalledTimes(1)
   await navigate()
@@ -113,6 +126,7 @@ it('新鲜期内重新进入页面不重复请求', async () => {
   await screen.findByText('Home')
   await navigate()
   await navigate('/')
+  expect(await screen.findByText('Home')).toBeVisible()
   await navigate()
   expect(await screen.findByText('Updated')).toBeVisible()
   expect(queryFn).toHaveBeenCalledTimes(1)

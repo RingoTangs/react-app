@@ -11,6 +11,9 @@ import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route } from './__root'
 
+const errorPath = '/title-error-test'
+const slowPath = '/title-loading-test'
+
 const advance = async (ms: number) => {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms)
@@ -44,14 +47,14 @@ const setup = (initialPath: string, withRootTitle = true) => {
   })
   const loading = createRoute({
     getParentRoute: () => root,
-    path: '/loading',
+    path: slowPath,
     loader: () => task,
     head: () => ({ meta: [{ title: 'Loaded' }] }),
     component: () => <h1>Loaded</h1>,
   })
   const error = createRoute({
     getParentRoute: () => root,
-    path: '/error',
+    path: errorPath,
     head: () => ({ meta: [{ title: 'Error' }] }),
     component: () => {
       throw new Error('Render failed')
@@ -103,7 +106,7 @@ afterEach(() => {
 
 describe('根路由标题交接', () => {
   it('慢加载未生成路由标题时保留静态标题，完成后只保留路由标题', async () => {
-    const { resolve } = setup('/loading', false)
+    const { resolve } = setup(slowPath, false)
     await advance(150)
     expect(screen.getByRole('status')).toBeInTheDocument()
     expect(document.title).toBe('Bootstrap')
@@ -118,7 +121,7 @@ describe('根路由标题交接', () => {
     await advance(0)
     expectTitle('Home')
     await act(async () => {
-      void router.navigate({ to: '/loading' })
+      router.history.push(slowPath)
     })
     await advance(150)
     expect(document.title).toBeTruthy()
@@ -126,7 +129,7 @@ describe('根路由标题交接', () => {
     await advance(0)
     expectTitle('Loaded')
     await act(async () => {
-      await router.navigate({ to: '/' })
+      router.history.push('/')
     })
     expectTitle('Home')
   })
@@ -134,7 +137,7 @@ describe('根路由标题交接', () => {
   it('loader 失败时仍保留 Router 管理的路由标题', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { reject } = setup('/loading')
+    const { reject } = setup(slowPath)
     await advance(150)
     await act(async () => reject(new Error('Load failed')))
     await advance(0)
@@ -142,17 +145,17 @@ describe('根路由标题交接', () => {
     expect(screen.getByRole('heading', { name: 'Failed' })).toBeInTheDocument()
   })
 
-  it.each(['/missing', '/error'])(
+  it.each(['/missing', errorPath])(
     '直接访问 %s 时不残留静态标题',
     async (path) => {
       vi.spyOn(console, 'warn').mockImplementation(() => {})
       vi.spyOn(console, 'error').mockImplementation(() => {})
       setup(path)
       await advance(0)
-      expectTitle(path === '/error' ? 'Error' : 'Not Found')
+      expectTitle(path === errorPath ? 'Error' : 'Not Found')
       expect(
         screen.getByRole('heading', {
-          name: path === '/error' ? 'Failed' : 'Not Found',
+          name: path === errorPath ? 'Failed' : 'Not Found',
         }),
       ).toBeInTheDocument()
     },

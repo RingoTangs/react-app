@@ -91,6 +91,7 @@ describe('首页演示路由', () => {
     expect(await screen.findByText('Router Loading')).toBeVisible()
   })
 })
+
 it('直接访问未知地址时显示 404 标题并隐藏返回按钮', async () => {
   const instance = setup('/missing')
   expect(await screen.findByText('404')).toBeVisible()
@@ -127,37 +128,50 @@ it('直接访问时 loader 失败可以原地重试', async () => {
   expect(loader).toHaveBeenCalledTimes(2)
 })
 
+function createHistoryRouter(mode: string, base: string) {
+  const root = createRootRoute()
+  const home = createRoute({ getParentRoute: () => root, path: '/' })
+  const detail = createRoute({
+    getParentRoute: () => root,
+    path: '/history-test',
+  })
+  return createRouter({
+    routeTree: root.addChildren([home, detail]),
+    ...createHistoryOptions(mode, base),
+  })
+}
+
 it.each([
-  ['browser', '/', '/loading'],
-  ['browser', '/react-app/', '/react-app/loading'],
-  ['hash', '/', '/#/loading'],
-  ['hash', '/react-app/', '/react-app/#/loading'],
+  ['browser', '/', '/history-test'],
+  ['browser', '/react-app/', '/react-app/history-test'],
+  ['hash', '/', '/#/history-test'],
+  ['hash', '/react-app/', '/react-app/#/history-test'],
 ])('%s 模式下部署到 %s 后导航与返回首页', async (mode, base, target) => {
   const initial = base + (mode === 'hash' ? '#/' : '')
   window.history.replaceState(null, '', initial)
-  const options = createHistoryOptions(mode, base)
-  const instance = createRouter({ ...router.options, ...options })
+  const instance = createHistoryRouter(mode, base)
   try {
     for (const [to, expected] of [
-      ['/loading', target],
+      ['/history-test', target],
       ['/', initial],
     ] as const) {
-      const location = instance.buildLocation({ to })
-      options.history.replace(location.href)
+      const home = instance.buildLocation({ to: '/' }).href
+      instance.history.replace(to === '/' ? home : home.replace(/\/?$/, to))
       await waitFor(() =>
         expect(window.location.pathname + window.location.hash).toBe(expected),
       )
       // 从当前地址重新创建路由，模拟刷新后读取部署路径。
-      const refreshed = createHistoryOptions(mode, base)
+      const restored = createHistoryRouter(mode, base)
       try {
-        const restored = createRouter({ ...router.options, ...refreshed })
+        await restored.load()
+        expect(restored.state.matches.at(-1)?.routeId).toBe(to)
         expect(restored.state.location.pathname).toBe(to)
       } finally {
-        refreshed.history.destroy()
+        restored.history.destroy()
       }
     }
   } finally {
-    options.history.destroy()
+    instance.history.destroy()
     window.history.replaceState(null, '', '/')
   }
 })

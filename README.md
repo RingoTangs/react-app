@@ -46,14 +46,18 @@ pnpm dev
 1. 更新 `package.json` 中的名称、描述、作者、仓库、主页和问题追踪地址。替换首页仓库链接、根路由标题和描述、`public/favicon*`，检查许可证并保留适用的版权声明。
 2. 修改 `vite.config.ts` 的默认站点名称。可选配置见 [.env.example](.env.example)，本地覆盖时复制为 `.env.local`。默认配置可以直接启动。
 3. 按下表移除可选示例。保留根路由、404、RouterPending、RouterError、QueryClient 和隔离的路由及缓存测试。
-4. 运行 `pnpm dev` 等待路由树重新生成，停止开发服务器后执行 `pnpm check` 和 `pnpm build`，一并提交生成文件。
+4. 删除路由后，先运行 `pnpm dev` 等待路由树重新生成并停止开发服务器，或直接运行 `pnpm exec vite build`。确认生成文件已更新后再执行 `pnpm check` 和 `pnpm build`，避免类型检查引用已删除的路由。提交时包含生成文件。
 5. 配置部署前缀和路由模式。使用 Browser History 时配置服务器 SPA fallback，静态托管可选择 Hash History。不使用 GitHub Pages 时删除 `.github/workflows/deploy-pages.yml`，保留独立 CI。
 
-| 示例           | 清理方式                                                                                                                                                                    |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Counter        | 删除首页导入和组件，再删除 `src/features/example-counter`                                                                                                                   |
-| Posts          | 删除首页导入和组件，再删除 `src/features/example-posts`                                                                                                                     |
-| Loading、Error | 删除对应首页链接和 `src/routes/loading.tsx`、`src/routes/error.tsx`，同步清理 `router.spec.tsx` 中「首页演示路由」分组。将 History 路径测试的 `/loading` 换为保留的站内路径 |
+| 示例         | 清理方式                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Counter      | 删除首页导入和组件，再删除 `src/features/example-counter`                                                                  |
+| Posts        | 删除首页导入和组件，再删除 `src/features/example-posts`                                                                    |
+| Loading Demo | 删除首页入口及 `src/routes/loading.tsx`                                                                                    |
+| Error Demo   | 删除首页入口及 `src/routes/error.tsx`                                                                                      |
+| 演示测试     | 删除 `router.spec.tsx` 中「首页演示路由」分组内对应的测试。两个示例都移除时删除整个分组、未使用的导入和 `reportError` Mock |
+
+保留 RootShell、History、404、加载反馈、错误恢复、Query 缓存和通用组件测试。它们不依赖演示路径，无需修改测试路由或全局类型。
 
 ### 替换团队配置
 

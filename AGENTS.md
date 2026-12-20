@@ -27,6 +27,8 @@ Write explanatory comments in hand-written `src` code in Simplified Chinese. Pre
 
 Vitest runs in the `jsdom` environment with shared setup from `test/setup.dom.ts`, which imports jest-dom DOM assertions. `tsconfig.app.json` excludes `*.test.ts`, `*.test.tsx`, `*.spec.ts`, and `*.spec.tsx` files under `src`; the root build checks them through `tsconfig.node.json` alongside Vite configuration and test setup. Import Vitest APIs explicitly in tests; production app code should not rely on test APIs. Write component tests with Testing Library and keep them close to the source file, for example `src/features/billing/ui/BillingPage.spec.tsx`. Cover new UI states, user interactions, and error boundaries when behavior changes. Run `pnpm check` before opening a PR. Commit the regenerated route tree with route changes. After dependency changes run `pnpm install --frozen-lockfile --strict-peer-dependencies`.
 
+Use test-only routes and isolated history for infrastructure tests. Keep test navigation independent of registered production demo paths. Group demo-specific integration tests separately from infrastructure checks. Preserve production Router types and fix test type errors without suppressions. When changing the demo removal instructions, verify type checking, tests, and builds in a copy with the demos removed.
+
 ## Commit & Pull Request Guidelines
 
 Recent history follows conventional prefixes such as `chore:`, `refactor:`, and `test:`. Keep commit subjects imperative and scoped to one change. Pull requests should include a short description, linked issue when applicable, screenshots for visible UI changes, and confirmation that `pnpm check` plus relevant tests passed.

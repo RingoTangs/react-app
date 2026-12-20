@@ -1,15 +1,18 @@
-import { useNavigate, useRouter } from '@tanstack/react-router'
+import { useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { Button } from '@/components/Button'
 
 type GeneralErrorProps = React.HTMLAttributes<HTMLDivElement> & {
   minimal?: boolean
+  onRetry?: () => void
 }
 
 export function GeneralError({
   className,
   minimal = false,
+  onRetry,
 }: GeneralErrorProps) {
+  const canGoBack = useCanGoBack()
   const navigate = useNavigate()
   const { history } = useRouter()
   return (
@@ -23,10 +26,21 @@ export function GeneralError({
           We apologize for the inconvenience. <br /> Please try again later.
         </p>
         {!minimal && (
-          <div className="mt-6 flex gap-4">
-            <Button size="lg" variant="outline" onClick={() => history.go(-1)}>
-              Go Back
-            </Button>
+          <div className="mt-6 flex flex-wrap justify-center gap-4">
+            {onRetry && (
+              <Button size="lg" onClick={onRetry}>
+                Retry
+              </Button>
+            )}
+            {canGoBack && (
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => history.back()}
+              >
+                Go Back
+              </Button>
+            )}
             <Button size="lg" onClick={() => navigate({ to: '/' })}>
               Back to Home
             </Button>

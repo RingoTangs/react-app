@@ -1,0 +1,149 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { reportError } from '../reportError'
+import { createHistoryOptions, router } from './router'
+
+vi.mock('../reportError', () => ({ reportError: vi.fn() }))
+
+function setup(path = '/') {
+  const queryClient = new QueryClient()
+  const instance = createRouter({
+    ...router.options,
+    // 让意图预加载立即触发，避免延迟计时器使断言提前通过。
+    defaultPreloadDelay: 0,
+    history: createMemoryHistory({ initialEntries: [path] }),
+    context: { queryClient },
+  })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={instance} />
+    </QueryClientProvider>,
+  )
+  return instance
+}
+
+beforeEach(() => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.clearAllMocks()
+})
+
+it('加载演示不按意图预加载，首次和再次进入均显示加载反馈', async () => {
+  const instance = setup()
+  const preload = vi.spyOn(instance, 'preloadRoute')
+  for (let i = 0; i < 2; i++) {
+    const link = await screen.findByText('Router Loading')
+    fireEvent.mouseEnter(link)
+    expect(preload).not.toHaveBeenCalled()
+    fireEvent.click(link)
+    expect(await screen.findByText('Loading...')).toBeVisible()
+    fireEvent.click(
+      await screen.findByText('Back to Home', {}, { timeout: 2500 }),
+    )
+  }
+  await screen.findByText('Router Loading')
+}, 8000)
+
+it('站内渲染错误触发上报并允许返回', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  setup()
+  fireEvent.click(await screen.findByText('Error Boundary'))
+  expect(await screen.findByText('500')).toBeVisible()
+  expect(reportError).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringContaining('Intentional error'),
+    }),
+  )
+  fireEvent.click(screen.getByText('Go Back'))
+  expect(await screen.findByText('Router Loading')).toBeVisible()
+})
+
+it('直接访问未知地址时显示 404 标题并隐藏返回按钮', async () => {
+  setup('/missing')
+  expect(await screen.findByText('404')).toBeVisible()
+  expect(document.title).toContain('404 - Page Not Found')
+  expect(screen.queryByText('Go Back')).toBeNull()
+  fireEvent.click(screen.getByText('Back to Home'))
+  await screen.findByText('Router Loading')
+})
+
+it('直接访问时 loader 失败可以原地重试', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const root = createRootRoute()
+  const loader = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('Failed'))
+    .mockResolvedValue('OK')
+  const home = createRoute({
+    getParentRoute: () => root,
+    path: '/',
+    loader,
+    component: () => <h1>Recovered</h1>,
+  })
+  const instance = createRouter({
+    routeTree: root.addChildren([home]),
+    history: createMemoryHistory(),
+    defaultErrorComponent: router.options.defaultErrorComponent,
+  })
+  render(<RouterProvider router={instance} />)
+  const retry = await screen.findByText('Retry')
+  expect(screen.queryByText('Go Back')).toBeNull()
+  fireEvent.click(retry)
+  expect(await screen.findByText('Recovered')).toBeVisible()
+  expect(loader).toHaveBeenCalledTimes(2)
+})
+
+it.each([
+  ['browser', '/', '/loading'],
+  ['browser', '/react-app/', '/react-app/loading'],
+  ['hash', '/', '/#/loading'],
+  ['hash', '/react-app/', '/react-app/#/loading'],
+])('%s 模式下部署到 %s 后导航与返回首页', async (mode, base, target) => {
+  const initial = base + (mode === 'hash' ? '#/' : '')
+  window.history.replaceState(null, '', initial)
+  const options = createHistoryOptions(mode, base)
+  const instance = createRouter({ ...router.options, ...options })
+  try {
+    for (const [to, expected] of [
+      ['/loading', target],
+      ['/', initial],
+    ] as const) {
+      const location = instance.buildLocation({ to })
+      options.history.replace(location.href)
+      await waitFor(() =>
+        expect(window.location.pathname + window.location.hash).toBe(expected),
+      )
+      // 从当前地址重新创建路由，模拟刷新后读取部署路径。
+      const refreshed = createHistoryOptions(mode, base)
+      try {
+        const restored = createRouter({ ...router.options, ...refreshed })
+        expect(restored.state.location.pathname).toBe(to)
+      } finally {
+        refreshed.history.destroy()
+      }
+    }
+  } finally {
+    options.history.destroy()
+    window.history.replaceState(null, '', '/')
+  }
+})

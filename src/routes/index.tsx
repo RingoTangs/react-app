@@ -42,6 +42,7 @@ const HomePage: React.FC = () => {
           <div className="mt-10 flex flex-wrap justify-center gap-4">
             <Link
               to="/loading"
+              preload={false}
               className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-ring rounded-full px-8 py-3 font-semibold shadow-lg transition-all duration-300 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               Router Loading

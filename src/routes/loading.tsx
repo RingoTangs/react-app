@@ -36,7 +36,11 @@ const LoadingDemoPage: React.FC = () => {
 }
 
 export const Route = createFileRoute('/loading')({
-  loader: () => sleep(1500),
+  loader: {
+    // 重复进入演示页面时也等待加载完成。
+    staleReloadMode: 'blocking',
+    handler: () => sleep(1500),
+  },
   head: () => ({
     meta: [
       {

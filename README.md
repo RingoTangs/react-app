@@ -108,6 +108,7 @@ src/
 │   └── router/                 # TanStack Router 配置与应用级集成
 │       ├── index.ts            # App 装配所需的受控公共接口
 │       ├── router.tsx          # Router 实例与全局默认策略
+│       ├── RouterError.tsx     # 路由错误恢复
 │       ├── RouterPending.tsx   # Router 原生 pending 加载界面
 │       └── routeTree.gen.ts    # 生成的路由树；不要手动编辑
 │
@@ -276,7 +277,7 @@ export const Route = createFileRoute('/users')({
 
 模板首页作为局部组件放在 `src/routes/index.tsx`，直接导入 Counter 和 PostsPreview 的 UI 文件进行组合。出现独立业务逻辑或复杂页面后，再提取为 feature。
 
-`routes/loading.tsx` 使用 1500ms loader 展示 Router 的全局加载反馈：站内慢导航、直接访问或整页重载均由 Router 显示 pending 加载界面。`routes/error.tsx` 只负责触发和验证路由错误边界，不再承担加载反馈演示。
+`routes/loading.tsx` 在首页入口关闭预加载，并使用局部 `blocking` 策略，让重复访问也等待 1500ms。该 loader 展示 Router 的全局加载反馈：站内慢导航、直接访问或整页重载均由 Router 显示 pending 加载界面。`routes/error.tsx` 只负责触发和验证路由错误边界，不再承担加载反馈演示。
 
 通用错误页 `GeneralError` 和 404 页面 `NotFound` 放在 `components`，可以使用 Router 能力提供返回上一页和返回首页操作，但不依赖应用初始化模块。业务专属错误页面仍放在所属 feature。
 
@@ -288,13 +289,13 @@ export const Route = createFileRoute('/users')({
 
 ### 错误兜底
 
-路由级 render error、loader error 和 route match error 应使用 TanStack Router `errorComponent` 处理。Router 通过 `defaultErrorComponent` 使用 `components/GeneralError` 作为默认 fallback UI，通过 `defaultNotFoundComponent` 使用 `components/NotFound`，并在 `defaultOnCatch` 中调用 `reportError` 上报捕获到的错误。
+路由级 render error、loader error 和 route match error 应使用 TanStack Router `errorComponent` 处理。Router 通过 `defaultErrorComponent` 接入 `RouterError`，由它为 `components/GeneralError` 提供调用 `router.invalidate()` 的重试按钮，通过 `defaultNotFoundComponent` 使用 `components/NotFound`，并在 `defaultOnCatch` 中调用 `reportError` 上报捕获到的错误。
 
 各路由可以单独配置 `errorComponent`、`notFoundComponent` 和 `onCatch`，覆盖对应的全局默认值。局部 `onCatch` 不会自动叠加执行 `defaultOnCatch`；需要保留错误上报时，应显式调用 `reportError`。
 
 `reportError(error)` 是监控接入点，尚未配置实际监控服务：当前仅在开发环境输出日志，生产环境不执行上报。生产监控应在 `src/app/reportError.ts` 中接入。
 
-Router 设置 `defaultPreloadStaleTime: 0`，将预加载的数据新鲜度判断交给 React Query。Posts 示例支持首次失败后重试；后台刷新失败时保留缓存结果（包括空列表），并提供错误提示和重试入口。
+Router 默认按导航意图预加载，并设置 `defaultPreloadStaleTime: 0`，将预加载的数据新鲜度判断交给 React Query。Posts 示例支持首次失败后重试；后台刷新失败时保留缓存结果（包括空列表），并提供错误提示和重试入口。
 
 路由和 loader 失败应通过 `router.invalidate()` 重试，从而重新运行当前 loaders 并重置 route error boundary。如果 query 使用 suspense 或 `throwOnError`，应先通过 `useQueryErrorResetBoundary()` 协调 query 重试，再 invalidate router。
 

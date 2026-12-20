@@ -36,7 +36,7 @@ const setup = (initialPath = '/loading') => {
   const slow = createRoute({
     getParentRoute: () => root,
     path: '/loading',
-    loader: () => task,
+    loader: { handler: () => task, staleReloadMode: 'blocking' },
     component: () => <h1>Loaded</h1>,
   })
   const router = createRouter({
@@ -45,7 +45,6 @@ const setup = (initialPath = '/loading') => {
     defaultPendingComponent: RouterPending,
     defaultPendingMs: 150,
     defaultPendingMinMs: 300,
-    defaultStaleReloadMode: 'blocking',
   })
   render(
     <StrictMode>

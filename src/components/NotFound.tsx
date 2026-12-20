@@ -1,7 +1,8 @@
-import { useNavigate, useRouter } from '@tanstack/react-router'
+import { useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router'
 import { Button } from '@/components/Button'
 
 export const NotFound: React.FC = () => {
+  const canGoBack = useCanGoBack()
   const navigate = useNavigate()
   const { history } = useRouter()
   return (
@@ -14,9 +15,11 @@ export const NotFound: React.FC = () => {
           does not exist or might have been removed.
         </p>
         <div className="mt-6 flex gap-4">
-          <Button size="lg" variant="outline" onClick={() => history.go(-1)}>
-            Go Back
-          </Button>
+          {canGoBack && (
+            <Button size="lg" variant="outline" onClick={() => history.back()}>
+              Go Back
+            </Button>
+          )}
           <Button size="lg" onClick={() => navigate({ to: '/' })}>
             Back to Home
           </Button>
